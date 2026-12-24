@@ -25,16 +25,41 @@ export function originPermission(endpoint) {
   return protocol + '//' + hostname + '/*';
 }
 
+// Chrome builds without local.setAccessLevel expose storage.local to content scripts.
+// Keep opt-in persistent secrets in the extension origin's IndexedDB on these builds.
+function privateCredential(operation, value) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('web-translation', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('secrets');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('secrets', operation === 'get' ? 'readonly' : 'readwrite');
+      const store = tx.objectStore('secrets');
+      const action = operation === 'put' ? store.put(value, 'key') : store[operation]('key');
+      tx.oncomplete = () => resolve(action.result);
+      tx.onabort = () => reject(tx.error);
+      db.close();
+    };
+  });
+}
+
 export async function loadConfig(storage) {
   const [local, session] = await Promise.all([
     storage.local.get(['settings', 'credential']),
     storage.session.get('credential')
   ]);
   const settings = normalize(local.settings);
-  const remember = local.credential?.endpoint === settings.endpoint;
-  const secret = remember ? local.credential : session.credential;
+  const inDatabase = Boolean(local.credential?.inDatabase);
+  let persisted = local.credential;
+  if (inDatabase) {
+    const entry = await privateCredential('get');
+    persisted = entry?.revision === local.credential.revision ? entry : null;
+  }
+  const remember = persisted?.endpoint === settings.endpoint;
+  const secret = remember ? persisted : session.credential;
   const apiKey = secret?.endpoint === settings.endpoint ? secret.apiKey : '';
-  return { ...settings, remember, apiKey, revision:apiKey ? secret.revision : '' };
+  return { ...settings, remember, apiKey, inDatabase, revision:apiKey ? secret.revision : '' };
 }
 
 export async function saveConfig(storage, input, apiKey, remember = false, expectedRevision) {
@@ -45,12 +70,21 @@ export async function saveConfig(storage, input, apiKey, remember = false, expec
   }
   const key = apiKey.trim() || (previous.endpoint === settings.endpoint ? previous.apiKey : '');
   const credential = key ? { endpoint:settings.endpoint, apiKey:key, revision:crypto.randomUUID() } : null;
-  await storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  let persistent = remember ? credential : null;
+  if (typeof storage.local.setAccessLevel === 'function') {
+    await storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  } else if (persistent) {
+    await privateCredential('put', credential);
+    persistent = {inDatabase:true, revision:credential.revision};
+  }
   await storage.session.remove('credential');
-  await storage.local.set({ settings, credential: remember ? credential : null });
+  await storage.local.set({settings, credential:persistent});
   if (!remember && credential) await storage.session.set({ credential });
+  if (previous.inDatabase && !persistent?.inDatabase) await privateCredential('delete');
 }
 
 export async function clearKey(storage) {
+  const {credential} = await storage.local.get('credential');
+  if (credential?.inDatabase) await privateCredential('delete');
   await Promise.all([storage.session.remove('credential'), storage.local.remove('credential')]);
 }

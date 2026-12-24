@@ -83,6 +83,24 @@ test('the unmodified archive loads with the requested defaults and protects cred
     (await chrome.storage.local.get('credential')).credential || (await chrome.storage.session.get('credential')).credential)),false);
 });
 
+test('legacy Chrome can remember and erase a key without exposing it in local storage', async t => {
+  const {settings} = await launch(t,unpack(t));
+  const result = await settings.evaluate(async () => {
+    const {saveConfig, loadConfig, clearKey} = await import('./config.js');
+    const {local,session} = chrome.storage;
+    const legacy = {local: {get: k => local.get(k), set: v => local.set(v), remove:k => local.remove(k)}, session};
+    await saveConfig(legacy, {},'legacy-test-only',true);
+    const saved = await loadConfig(legacy);
+    const localData = await local.get(null);
+    const upgraded = await loadConfig(chrome.storage);
+    await clearKey(legacy);
+    const after = await loadConfig(legacy);
+    return {remember:saved.remember,key:saved.apiKey, after:after.apiKey, upgraded:upgraded.apiKey,
+      exposed:JSON.stringify(localData).includes('legacy-test-only')};
+  });
+  assert.deepEqual(result,{remember:true,key:'legacy-test-only',after:'',upgraded:'legacy-test-only',exposed:false});
+});
+
 async function server(t, handler) {
   const http = createServer(handler);
   await new Promise(resolve => http.listen(0,'127.0.0.1',resolve));

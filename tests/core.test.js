@@ -52,6 +52,16 @@ test('session key is private, never stored locally without opt-in and bound to t
   assert.equal((await loadConfig(db)).endpoint, local.endpoint);
 });
 
+test('session keys work on Chrome without local.setAccessLevel', async () => {
+  const db = fakeStorage();
+  delete db.local.setAccessLevel;
+  await saveConfig(db, local, 'temporary-secret', false);
+  assert.equal((await loadConfig(db)).apiKey,'temporary-secret');
+  assert.ok(!JSON.stringify(db.local.data).includes('temporary-secret'));
+  await clearKey(db);
+  assert.equal((await loadConfig(db)).apiKey,'');
+});
+
 test('an old options page cannot persist a newly saved session key', async () => {
   const db = fakeStorage();
   await saveConfig(db, {}, 'old', true);

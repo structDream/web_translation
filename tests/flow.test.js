@@ -77,6 +77,14 @@ test('registers two page-specific menu actions on installation', async () => {
   assert.equal(typeof listeners.menu, 'function');
 });
 
+test('Chrome without local.setAccessLevel still installs both native commands', async t => {
+  const fn = chrome.storage.local.setAccessLevel;
+  delete chrome.storage.local.setAccessLevel;
+  t.after(() => { chrome.storage.local.setAccessLevel = fn; });
+  await listeners.install();
+  assert.deepEqual(menus.map(m => m.id), ['translate-selection','translate-image']);
+});
+
 test('only sends selected text, routes to the initiating document and never forwards the key', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({output_text:'甲\n乙'}));
   await handleMenu(selection,tab);

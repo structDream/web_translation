@@ -7,11 +7,11 @@ const textId = 'translate-selection';
 const imageId = 'translate-image';
 
 chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'});
   await chrome.contextMenus.removeAll();
   const documentUrlPatterns = ['https://*/*','http://*/*'];
   chrome.contextMenus.create({ id:textId, title:'翻译选中文字', contexts:['selection'], documentUrlPatterns });
   chrome.contextMenus.create({ id:imageId, title:'翻译图片', contexts:['image'], documentUrlPatterns });
+  await chrome.storage.local.setAccessLevel?.({accessLevel:'TRUSTED_CONTEXTS'});
 });
 
 function send(job, type, data = {}) {
