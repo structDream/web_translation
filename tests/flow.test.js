@@ -101,6 +101,33 @@ test('revoked endpoint, editable fields, or a changed tab must never start a req
   assert.equal(fetch.mock.callCount(),0);
 });
 
+test('a tab change before the direct canvas image is ready cancels submission', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({output_text:'x'}));
+  onSend = message => {
+    if (message.type === 'open') {
+      listeners.activated({tabId:7,windowId:tab.windowId});
+      listeners.activated({tabId:tab.id,windowId:tab.windowId});
+    }
+    return {ok:true, dataUrl:'data:image/png;base64,AAAA'};
+  };
+  await handleMenu(picture,tab);
+  assert.equal(fetch.mock.callCount(),0);
+  active = 7;
+  onSend = () => ({ok:true, dataUrl:'data:image/png;base64,AAAA'});
+  await handleMenu(picture,tab);
+  assert.equal(fetch.mock.callCount(),0);
+});
+
+test('use original paragraph breaks only if selected words match the native menu', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({output_text:'x'}));
+  onSend = () => ({ok:true, selection:'A\n\nB'});
+  await handleMenu({...selection,selectionText:'A B'},tab);
+  assert.equal(JSON.parse(fetch.mock.calls[0].arguments[1].body).input,'A\n\nB');
+  onSend = () => ({ok:true, selection:'A\n\nB unrelated'});
+  await handleMenu({...selection,selectionText:'A B'},tab);
+  assert.equal(JSON.parse(fetch.mock.calls[1].arguments[1].body).input,'A B');
+});
+
 test('new commands abort earlier translations and stale results never reach the document', async t => {
   const start = Promise.withResolvers();
   const first = Promise.withResolvers();

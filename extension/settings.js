@@ -9,6 +9,7 @@ const save = field('save');
 const clear = field('clear');
 let savedEndpoint = '';
 let savedKey = false;
+let revision;
 
 function status(text = '翻译内容会发送至所填接口，费用由服务商收取。', state = '') {
   field('status').textContent = text;
@@ -31,6 +32,7 @@ function keyHint() {
 async function refresh() {
   const config = await loadConfig(chrome.storage);
   savedEndpoint = config.endpoint;
+  revision = config.revision;
   savedKey = Boolean(config.apiKey);
   for (const name of ['endpoint','model','language']) field(name).value = config[name];
   key.value = '';
@@ -53,6 +55,7 @@ endpoint.addEventListener('input', () => {
 clear.addEventListener('click', async () => {
   try {
     await clearKey(chrome.storage);
+    revision = '';
     key.value = '';
     savedKey = remember.checked = false;
     keyHint();
@@ -85,11 +88,14 @@ form.addEventListener('submit', async event => {
       status('接口未授权，已保留之前的设置。','error');
       return;
     }
-    await saveConfig(chrome.storage, settings, secret, persist);
+    await saveConfig(chrome.storage, settings, secret, persist, revision);
     await refresh();
     status('已保存。在网页上右键即可翻译。','saved');
-  } catch {
-    status('保存失败，请检查接口地址和访问授权。','error');
+  } catch (error) {
+    if (error.name === 'InvalidStateError') {
+      await refresh();
+      status('密钥已在其他窗口更新，请核对后重新保存。','error');
+    } else status('保存失败，请检查接口地址和访问授权。','error');
   } finally {
     save.disabled = false;
   }

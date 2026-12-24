@@ -23,7 +23,7 @@
     }
     header,footer {display:flex;align-items:center;gap:8px;flex:none}
     header {padding:12px 12px 10px 17px;font-weight:620;font-size:14px;border-bottom:1px solid var(--rule)}
-    header b {color:#fff;background:#3659ce;border-radius:7px;width:24px;text-align:center;line-height:24px}
+    header svg {color:#fff;background:#3659ce;border-radius:7px;width:25px;height:25px;padding:3px;flex:none}
     header span {color:var(--muted);font-size:13px;font-weight:450;max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     button {font:inherit;font-weight:560;color:var(--blue);cursor:pointer;background:var(--soft);border:0;border-radius:8px;padding:6px 13px}
     button:hover {filter:brightness(.94)}
@@ -57,6 +57,22 @@
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
     return element;
+  }
+
+  function brandIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.2');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('d', 'M2 5h13M8 2v3m4 0c-.8 5.2-4.6 9.1-9.3 11.1M5 8c1.1 2.7 3.4 5.4 6.1 7M12 21l4.5-12h1L22 21m-8.5-4h7');
+    svg.append(path);
+    return svg;
   }
 
   function render(block) {
@@ -137,7 +153,7 @@
   }
 
   function reposition(job) {
-    const { left, top } = placePanel(job.anchor, job.panel.getBoundingClientRect(), viewport());
+    const { left, top } = placePanel(job.anchor, job.panel.getBoundingClientRect(), viewport(), job.kind);
     Object.assign(job.panel.style, {left:left + 'px', top:top + 'px'});
   }
 
@@ -157,7 +173,7 @@
     exit.setAttribute('aria-label', '关闭');
     exit.title = '关闭 (Esc)';
     exit.onclick = () => close(job);
-    header.append(node('b','译'), '随手译', node('span','→ ' + job.language), exit);
+    header.append(brandIcon(), '随手译', node('span','→ ' + job.language), exit);
     const main = node('main');
     main.setAttribute('aria-live', 'polite');
     const footer = node('footer');
@@ -240,7 +256,7 @@
         return {ok:false};
       }
       loading(job);
-      return {ok:true};
+      return {ok:true, selection:getSelection()?.toString()};
     }
     if (!img?.complete || !img.naturalWidth || !img.getBoundingClientRect().width) {
       failure(job, '无法确定这张图片，请等图片加载完成，或在新标签页打开后再试。');

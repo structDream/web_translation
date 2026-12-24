@@ -18,6 +18,7 @@ test('a transient isolated popup keeps the selection, blocks markup and ignores 
       id:'test', onMessage:{ addListener(fn) { window.receive = fn; } },
       sendMessage:async message => { window.dismissed = message; }
     };
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value => {window.lastCopy = value;}}});
     getSelection().selectAllChildren(document.querySelector('p'));
   });
   for (let n = 0; n < 2; n++) {
@@ -37,14 +38,18 @@ test('a transient isolated popup keeps the selection, blocks markup and ignores 
   const state = await page.evaluate(() => {
     const box = root.querySelector('[role=dialog]').getBoundingClientRect();
     return { html:root.querySelectorAll('img,script').length, text:root.textContent,
+      logo:Boolean(root.querySelector('header svg[aria-hidden="true"]')),
       inside:box.x >= 0 && box.y >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
       selected:getSelection().toString() };
   });
   assert.equal(state.html, 0);
+  assert.equal(state.logo,true);
   assert.match(state.text, /新译文 <img/);
   assert.doesNotMatch(state.text, /旧译文/);
   assert.equal(state.selected, 'Original text');
   assert.ok(state.inside);
+  await page.evaluate(() => root.querySelector('footer button').click());
+  assert.equal(await page.evaluate(() => lastCopy), '新译文 <img src=x onerror=alert(1)>');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => root.host.isConnected), false);
   assert.deepEqual(await page.evaluate(() => dismissed), {type:'dismiss',id:'two'});

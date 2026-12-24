@@ -37,7 +37,7 @@ chrome.tabs.onUpdated.addListener((id, changes) => {
 });
 chrome.tabs.onActivated.addListener(({tabId, windowId}) => {
   for (const job of jobs.values()) {
-    if (job.capturing && job.windowId === windowId && tabId !== job.tabId) cancel(job.tabId);
+    if (job.preparingImage && job.windowId === windowId && tabId !== job.tabId) cancel(job.tabId);
   }
 });
 
@@ -53,19 +53,16 @@ async function permitted(config) {
 }
 
 async function prepareCrop(job, tab, region) {
-  job.capturing = true;
   const {signal} = job.controller;
-  try {
-    const dataUrl = await captureCrop(tab, region, signal);
-    signal.throwIfAborted();
-    const answer = await send(job, 'confirm', {dataUrl});
-    if (!answer?.ok) return;
-    const [current] = await chrome.tabs.query({windowId:tab.windowId, active:true});
-    if (current?.id !== tab.id) throw Error('tab changed');
-    return dataUrl;
-  } finally {
-    job.capturing = false;
-  }
+  const dataUrl = await captureCrop(tab, region, signal);
+  signal.throwIfAborted();
+  const answer = await send(job, 'confirm', {dataUrl});
+  if (answer?.ok) return dataUrl;
+}
+
+function selectedText(menuText, selection) {
+  const compact = text => text.trim().replace(/\s+/g, ' ');
+  return selection && compact(selection) === compact(menuText) ? selection : menuText;
 }
 
 export async function handleMenu(info, tab) {
@@ -74,6 +71,7 @@ export async function handleMenu(info, tab) {
   if (kind === 'text' && !info.selectionText?.trim()) return;
   cancel(tab.id);
   const job = {id:crypto.randomUUID(), tabId:tab.id, windowId:tab.windowId, controller:new AbortController()};
+  job.preparingImage = kind === 'image';
   jobs.set(tab.id,job);
   const {signal} = job.controller;
   // Keep a pending preview or streaming translation alive, never an idle worker.
@@ -96,8 +94,10 @@ export async function handleMenu(info, tab) {
       ...(kind === 'image' ? {srcUrl:info.srcUrl} : {})
     });
     if (signal.aborted || error || !reply?.ok) return;
-    let payload = {kind, text:info.selectionText};
-    if (kind === 'image') {
+    let payload;
+    if (kind === 'text') {
+      payload = {kind, text:selectedText(info.selectionText, reply.selection)};
+    } else {
       let dataUrl = reply.dataUrl;
       if (!dataUrl) {
         if (frameId !== 0 || !reply.region) {
@@ -115,6 +115,14 @@ export async function handleMenu(info, tab) {
     if (config.endpoint !== latest.endpoint || config.apiKey !== latest.apiKey || !await permitted(config)) {
       await send(job, 'failure', {error:'接口或授权已变化，已取消发送，请重新翻译。'});
       return;
+    }
+    if (job.preparingImage) {
+      const [current] = await chrome.tabs.query({windowId:tab.windowId, active:true});
+      if (current?.id !== tab.id) {
+        await send(job, 'cancel');
+        return;
+      }
+      job.preparingImage = false;
     }
     signal.throwIfAborted();
     try {

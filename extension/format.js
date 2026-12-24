@@ -47,9 +47,14 @@
     return blocks;
   }
 
-  function placePanel(anchor, panel, viewport) {
+  function placePanel(anchor, panel, viewport, kind) {
     const right = viewport.width - panel.width - 12;
     const bottom = viewport.height - panel.height - 12;
+    if (kind === 'image' && anchor) {
+      const top = Math.max(12, Math.min(anchor.top, bottom));
+      if (anchor.right + 14 <= right) return {left:Math.max(12,anchor.right + 14),top};
+      if (anchor.left - 14 - panel.width >= 12) return {left:Math.min(right,anchor.left - 14 - panel.width),top};
+    }
     let top = anchor ? anchor.bottom + 10 : 16;
     if (anchor && top > bottom) {
       const above = anchor.top - 10 - panel.height;

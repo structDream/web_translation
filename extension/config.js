@@ -34,14 +34,17 @@ export async function loadConfig(storage) {
   const remember = local.credential?.endpoint === settings.endpoint;
   const secret = remember ? local.credential : session.credential;
   const apiKey = secret?.endpoint === settings.endpoint ? secret.apiKey : '';
-  return { ...settings, remember, apiKey };
+  return { ...settings, remember, apiKey, revision:apiKey ? secret.revision : '' };
 }
 
-export async function saveConfig(storage, input, apiKey, remember = false) {
+export async function saveConfig(storage, input, apiKey, remember = false, expectedRevision) {
   const settings = normalize(input);
   const previous = await loadConfig(storage);
+  if (expectedRevision !== undefined && previous.revision !== expectedRevision) {
+    throw new DOMException('密钥已在其他设置页更新。', 'InvalidStateError');
+  }
   const key = apiKey.trim() || (previous.endpoint === settings.endpoint ? previous.apiKey : '');
-  const credential = key ? { endpoint: settings.endpoint, apiKey: key } : null;
+  const credential = key ? { endpoint:settings.endpoint, apiKey:key, revision:crypto.randomUUID() } : null;
   await storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   await storage.session.remove('credential');
   await storage.local.set({ settings, credential: remember ? credential : null });

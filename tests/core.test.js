@@ -52,6 +52,17 @@ test('session key is private, never stored locally without opt-in and bound to t
   assert.equal((await loadConfig(db)).endpoint, local.endpoint);
 });
 
+test('an old options page cannot persist a newly saved session key', async () => {
+  const db = fakeStorage();
+  await saveConfig(db, {}, 'old', true);
+  const before = await loadConfig(db);
+  await saveConfig(db, {}, 'session-only', false);
+  await assert.rejects(saveConfig(db, { language:'日本語' }, '', true, before.revision),
+    {name:'InvalidStateError'});
+  assert.ok(!JSON.stringify(db.local.data).includes('session-only'));
+  assert.equal((await loadConfig(db)).apiKey,'session-only');
+});
+
 const config = { ...normalize(), apiKey: 'private' };
 const text = { kind: 'text', text: 'Hello world' };
 const image = { kind: 'image', dataUrl: 'data:image/png;base64,AAAA' };

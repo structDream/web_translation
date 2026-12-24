@@ -38,6 +38,17 @@ test('no markup or network interpretation and malformed tables lose no content',
   assert.deepEqual(parseBlocks(broken), [{type:'paragraph',text:broken}]);
 });
 
+test('when there is room the image and translation are side by side', () => {
+  const { placePanel } = globalThis.webTranslationFormat;
+  const panel = {width:368,height:316};
+  const view = {width:1060,height:730};
+  const anchor = {left:105,right:585,top:286,bottom:536};
+  const point = placePanel(anchor,panel,view,'image');
+  assert.ok(point.left > anchor.right && point.top === anchor.top);
+  const left = placePanel({...anchor,left:510,right:990},panel,view,'image');
+  assert.ok(left.left + panel.width < 510);
+});
+
 test('small viewports, multiline selections and anchors near the bottom stay on screen', () => {
   const { placePanel } = globalThis.webTranslationFormat;
   const point = placePanel({left:750, top:550, bottom:580}, {width:360,height:240}, {width:800,height:600});
