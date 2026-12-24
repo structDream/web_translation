@@ -121,6 +121,17 @@ test('images are embedded and the compatible endpoint receives the configured mo
   assert.equal(call.mock.callCount(), 1);
 });
 
+test('progress commentary never mixes with a final translation or becomes one by itself', async t => {
+  const commentary = {...success.output[1],phase:'commentary'};
+  const answer = {...success.output[2],phase:'final_answer'};
+  const call = t.mock.method(globalThis,'fetch', async () => Response.json({
+    output:[commentary,answer,success.output[2]], output_text:'一二二'
+  }));
+  assert.equal(await translate(config,text),'二\n二');
+  call.mock.mockImplementation(async () => Response.json({output:[commentary], output_text:'一'}));
+  await assert.rejects(translate(config,text),/没有返回/);
+});
+
 test('complete streaming responses work and partial streams are rejected', async t => {
   const stream = data => new Response('event: response.completed\r\ndata: ' + JSON.stringify(data) + '\r\n\r\n', {
     headers:{'Content-Type':'text/event-stream; charset=utf-8'}

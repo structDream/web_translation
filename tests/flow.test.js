@@ -147,6 +147,22 @@ test('new commands abort earlier translations and stale results never reach the 
   assert.deepEqual(messages.filter(m => m.type === 'result').map(m => m.text),['新的']);
 });
 
+test('same-document URL changes cancel the request even if Chrome never reports loading', async t => {
+  const start = Promise.withResolvers();
+  const first = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', async (_,options) => {
+    start.resolve(options.signal);
+    return first.promise;
+  });
+  const pending = handleMenu(selection,tab);
+  const signal = await start.promise;
+  listeners.update(tab.id,{url:'https://web.test/b'});
+  first.resolve(Response.json({output_text:'old route'}));
+  await pending;
+  assert.ok(signal.aborted);
+  assert.ok(!messages.some(m => m.type === 'result'));
+});
+
 test('dismissal must match the sender document, navigation cancels future delivery', async t => {
   const start = Promise.withResolvers();
   const first = Promise.withResolvers();

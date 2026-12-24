@@ -33,7 +33,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 });
 chrome.tabs.onRemoved.addListener(id => cancel(id, false));
 chrome.tabs.onUpdated.addListener((id, changes) => {
-  if (changes.status === 'loading') cancel(id);
+  if (changes.status === 'loading' || changes.url) cancel(id);
 });
 chrome.tabs.onActivated.addListener(({tabId, windowId}) => {
   for (const job of jobs.values()) {

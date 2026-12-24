@@ -47,15 +47,20 @@ function outputText(response) {
     throw Error('服务未能完成翻译，请检查接口设置。');
   }
   const parts = [];
+  let hasCommentary = false;
   for (const item of response?.output ?? []) {
     if (item.type !== 'message') continue;
+    if (item.phase === 'commentary') {
+      hasCommentary = true;
+      continue;
+    }
     if (item.status && item.status !== 'completed') throw Error('译文不完整，请缩短选区或分段翻译图片。');
     for (const block of item.content ?? []) {
       if (block.type === 'refusal') throw Error('模型拒绝了这次翻译请求。');
       if (block.type === 'output_text' && typeof block.text === 'string') parts.push(block.text);
     }
   }
-  const text = parts.join('\n').trim() || response?.output_text?.trim();
+  const text = parts.join('\n').trim() || (!hasCommentary && response?.output_text?.trim());
   if (!text) throw Error('接口没有返回译文，请检查模型和接口格式。');
   return text;
 }

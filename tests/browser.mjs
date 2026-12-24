@@ -213,7 +213,8 @@ test('selection and image menus use the real worker, crop with consent and leave
   assert.equal(await page.locator('body').innerHTML(),original);
   assert.equal(requests.length,2);
   await page.screenshot({path:'dist/preview.png'});
-  await close();
+  await page.evaluate(() => history.pushState(null,'','/other-page'));
+  assert.equal(await view(),null,'An existing popup must not survive a route change');
 
   await page.locator('img').evaluate(async (img,url) => {img.src = url; await img.decode();},cdn+'/card.svg');
   const crossOrigin = await page.locator('img').getAttribute('src');

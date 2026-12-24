@@ -190,7 +190,6 @@
       if (!event.composedPath().includes(host)) close(job);
     }, options);
     window.addEventListener('resize', () => reposition(job), options);
-    window.addEventListener('pagehide', () => close(job), options);
   }
 
   function reset(job) {
@@ -244,6 +243,11 @@
   function open(msg) {
     if (active) close(active, false);
     const job = active = {id:msg.id, kind:msg.kind, language:msg.language, events:new AbortController()};
+    const pageUrl = location.href;
+    window.addEventListener('pagehide', () => close(job), {signal:job.events.signal});
+    window.navigation?.addEventListener('currententrychange', () => {
+      if (location.href !== pageUrl) close(job);
+    }, {signal:job.events.signal});
     const img = job.kind === 'image' ? findImage(msg.srcUrl) : null;
     job.anchor = img?.getBoundingClientRect() ?? selectionRect();
     if (msg.error) {
