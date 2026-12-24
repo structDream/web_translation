@@ -98,6 +98,8 @@ test('complete streaming responses work and partial streams are rejected', async
   assert.equal(await translate(config, text), '一\n二');
   call.mock.mockImplementation(async () => stream({type:'response.output_text.delta', delta:'only part'}));
   await assert.rejects(translate(config, text), /不完整/);
+  call.mock.mockImplementation(async () => stream({type:'response.incomplete', response:{output_text:'一半'}}));
+  await assert.rejects(translate(config, text), /不完整/);
 });
 
 test('HTTP and model errors never expose server details or silently retry', async t => {
@@ -106,6 +108,7 @@ test('HTTP and model errors never expose server details or silently retry', asyn
     [401, {}, /密钥/], [429, {}, /额度|频繁/], [404, {}, /模型/],
     [400, {}, /图片/], [500, {}, /服务/],
     [200, { ...success, status:'incomplete' }, /不完整/],
+    [200, { output:[{...success.output[1], status:'incomplete'}] }, /不完整/],
     [200, { output: [{type:'message',content:[{type:'refusal'}]}] }, /拒绝/],
     [200, {}, /没有返回/]
   ];

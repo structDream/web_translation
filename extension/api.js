@@ -46,6 +46,7 @@ function outputText(response) {
   const parts = [];
   for (const item of response?.output ?? []) {
     if (item.type !== 'message') continue;
+    if (item.status && item.status !== 'completed') throw Error('译文不完整，请缩短选区或分段翻译图片。');
     for (const block of item.content ?? []) {
       if (block.type === 'refusal') throw Error('模型拒绝了这次翻译请求。');
       if (block.type === 'output_text' && typeof block.text === 'string') parts.push(block.text);
@@ -63,7 +64,8 @@ function readResponse(raw, type) {
     const data = line.slice(5).trim();
     if (!data || data === '[DONE]') continue;
     const event = JSON.parse(data);
-    if (event.type === 'response.completed' || event.type === 'response.incomplete') return event.response;
+    if (event.type === 'response.incomplete') return { status: 'incomplete' };
+    if (event.type === 'response.completed') return event.response;
     if (event.type === 'response.failed' || event.type === 'error') return { status: 'failed' };
   }
   return { status: 'incomplete' };
