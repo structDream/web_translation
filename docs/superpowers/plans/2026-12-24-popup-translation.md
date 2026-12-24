@@ -31,37 +31,37 @@
 **Files** `extension/config.js`、`extension/api.js`、`tests/core.test.js`、`package.json`。
 **Interfaces** `normalize(settings)` 返回 endpoint、model、language，`loadConfig(storage)` 合并匹配密钥，`saveConfig(storage,settings,apiKey,remember)`，`translate(config,payload,signal)` 返回字符串。
 
-- [ ] 先写 `assert.equal(config.language,'简体中文')`、密钥隔离、请求内容、响应多项、敏感错误、截断和 429 测试。
-- [ ] 运行 `node --test tests/core.test.js`，预期新接口缺失。
-- [ ] 实现可信存储、精确地址绑定、HTTPS 和本机校验、无重定向的 Responses 调用及错误映射。
-- [ ] `npm test` 全绿后 `git add extension tests package.json && git commit -m "feat: configure translation and call Responses"`。
+- [x] 先写 `assert.equal(config.language,'简体中文')`、密钥隔离、请求内容、响应多项、敏感错误、截断和 429 测试。
+- [x] 运行 `node --test tests/core.test.js`，预期新接口缺失。
+- [x] 实现可信存储、精确地址绑定、HTTPS 和本机校验、无重定向的 Responses 调用及错误映射。
+- [x] `npm test` 全绿后 `git add extension tests package.json && git commit -m "feat: configure translation and call Responses"`。
 
 ### Task 2: 可读译文与弹窗（约 4 分钟）
 
 **Files** `extension/format.js`、`extension/content.js`、`tests/format.test.js`。
 **Interfaces** `parseBlocks(text)` 返回标题、段落、列表或表格块。页面接收 `open`、`confirm`、`result`、`failure` 消息，按 id 过滤，关闭时发 `dismiss`。
 
-- [ ] 先断言 `assert.equal(parseBlocks('# 说明')[0].type, 'heading')` 并覆盖列表、表格与原始 HTML。
-- [ ] `node --test tests/format.test.js` 预期解析器不存在。
-- [ ] 实现只用文本节点的渲染、定位、复制、关闭和图像画布读取。
-- [ ] `npm test` 全绿后 `git add extension tests && git commit -m "feat: show selectable translations in an isolated popup"`。
+- [x] 先断言 `assert.equal(parseBlocks('# 说明')[0].type, 'heading')` 并覆盖列表、表格与原始 HTML。
+- [x] `node --test tests/format.test.js` 预期解析器不存在。
+- [x] 实现只用文本节点的渲染、定位、复制、关闭和图像画布读取。
+- [x] `npm test` 全绿后 `git add extension tests && git commit -m "feat: show selectable translations in an isolated popup"`。
 
 ### Task 3: 右键流程和设置页（约 5 分钟）
 
 **Files** `extension/manifest.json`、`extension/background.js`、`extension/capture.js`、`extension/settings.{html,css,js}`、`extension/icons/`、`tests/flow.test.js`。
 **Interfaces** 后台 `handleMenu(info,tab)` 使用任务 1、2 的配置和消息。裁剪函数 `cropRect(rect,viewport,bitmap)` 返回整像素矩形。设置页读写任务 1 的存储。
 
-- [ ] 检查 `assert.equal(cropRect(outside,view,bitmap),null)`、缩放和遮挡边界，模拟页面跳转与旧响应。
-- [ ] `node --test tests/flow.test.js` 预期缺失模块。
-- [ ] 实现菜单和按需注入，确认裁剪图后才送出。工具栏支持显式保存、清除密钥和可选授权。
-- [ ] `npm test` 全绿后 `git add extension tests && git commit -m "feat: translate from Chrome context menus"`。
+- [x] 检查 `assert.equal(cropRect(outside,view,bitmap),null)`、缩放和遮挡边界，模拟页面跳转与旧响应。
+- [x] `node --test tests/flow.test.js` 预期缺失模块。
+- [x] 实现菜单和按需注入，确认裁剪图后才送出。工具栏支持显式保存、清除密钥和可选授权。
+- [x] `npm test` 全绿后 `git add extension tests && git commit -m "feat: translate from Chrome context menus"`。
 
 ### Task 4: 浏览器验收和交付（约 5 分钟）
 
 **Files** `tests/browser.mjs`、`package.json`、`package-lock.json`、`scripts/package.mjs`、`README.md`。
 **Interfaces** `npm run test:browser` 在临时 Chromium 配置中触发任务 3 的菜单回调，模拟 Responses。运行 `npm run package` 生成 `dist/web_translation.zip`。
 
-- [ ] 编写浏览器端到端测试和 ZIP 文件清单断言，验证图文保留、表格、晚到结果、配置、裁剪确认及 XSS 防护。
-- [ ] 运行测试，预期缺少安装包。实现白名单打包和中文说明。
-- [ ] `npm test && npm run package && npm run test:browser && unzip -t dist/web_translation.zip` 全部成功，核对压缩包和源码。
-- [ ] `git add README.md scripts tests package*.json && git commit -m "test: verify the unpacked extension and ship an installable zip"`。
+- [x] 编写浏览器端到端测试和 ZIP 文件清单断言，验证图文保留、表格、晚到结果、配置、裁剪确认及 XSS 防护。
+- [x] 运行测试，预期缺少安装包。实现白名单打包和中文说明。
+- [x] `npm test && npm run package && npm run test:browser && unzip -t dist/web_translation.zip` 全部成功，核对压缩包和源码。
+- [x] `git add README.md scripts tests package*.json && git commit -m "test: verify the unpacked extension and ship an installable zip"`。

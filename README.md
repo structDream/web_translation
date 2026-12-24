@@ -2,10 +2,14 @@
 
 在普通网页中选中文字或指向图片，右键翻译。译文只出现在临时弹窗里。可以复制、按 Esc 关闭或点弹窗外收起，原文和图片保持不变。
 
+![随手译在图片旁显示保留行列结构的中文译文](docs/preview.png)
+
+上图使用本机模拟接口演示排版。实际译文由配置的模型生成。
+
 ## 安装到 Chrome
 
 1. 使用 Chrome 126 或更新版本，在地址栏打开 `chrome://extensions/`，打开右上角的「开发者模式」。
-2. 点「加载已解压的扩展程序」，选择本仓库的 [extension](./extension) 目录。也可以先解压 `dist/web_translation.zip`，选择直接包含 `manifest.json` 的文件夹。请保留加载的文件夹。
+2. 在 GitHub 点击「Code → Download ZIP」并解压。回到 Chrome 点「加载已解压的扩展程序」，选择仓库中的 [extension](./extension) 目录。如果你拿到的是单独打包的 `web_translation.zip`，解压后选择直接包含 `manifest.json` 的文件夹。请保留加载的文件夹。
 3. 点浏览器工具栏的拼图图标，打开「随手译」。填入自己的 API 密钥，点「保存设置」。右键扩展图标选「选项」也能在独立标签页管理设置。
 4. 选中一段或多段文字后右键选「翻译选中文字」，或右键一张图片选「翻译图片」。如果 Chrome 将两项收进子菜单，先展开「随手译」。
 
@@ -20,7 +24,7 @@
 | 模型 | `gpt-6.3-astra` | 可换成自己有权限使用的模型，图片翻译需要读图能力 |
 | API 密钥 | 空 | 使用 Bearer 认证，更换地址时重新填写 |
 
-兼容接口需支持 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/) 的请求和响应格式。默认 OpenAI 地址使用流式传输，只在响应完成后展示译文。自定义地址默认请求普通 JSON 响应。支持 HTTPS，局域开发可使用 `http://127.0.0.1` 或 `http://localhost` 加端口。地址不能含用户信息、查询参数或片段。请求不会跟随重定向。
+兼容接口需支持 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) 的请求和响应格式。默认 OpenAI 地址使用流式传输，只在响应完成后展示译文。自定义地址默认请求普通 JSON 响应。支持 HTTPS，本机开发可使用 `http://127.0.0.1` 或 `http://localhost` 加端口。地址不能含用户信息、查询参数或片段。请求不会跟随重定向。
 
 每次翻译将整个选区或一张图片作为一个请求发送，要求模型先通读，结合上下文处理指代、语气和衔接，保持术语统一，专有名词保留原文及大小写。想让模型理解前后文时，可以一次选中相邻几段。插件不会自动附带未选中的正文。长文如超出模型或输出限制会提示译文不完整，插件不会自动发起第二次付费请求。
 
