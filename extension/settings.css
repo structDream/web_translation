@@ -1,0 +1,44 @@
+* {box-sizing:border-box}
+:root {
+  color-scheme:light dark;
+  --ink:light-dark(#192238,#f1f3fa);
+  --muted:light-dark(#66718a,#b4bed4);
+  --rule:light-dark(#dce1eb,#414a60);
+  --paper:light-dark(#fff,#202633);
+  --blue:light-dark(#3456cc,#afc1ff);
+  font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper);color:var(--ink)
+}
+body {margin:0;min-width:372px}
+main {width:372px;margin:auto;padding:20px 22px 15px;background:var(--paper)}
+header,.row,label {display:flex;align-items:center;gap:11px}
+header {padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:15px}
+h1 {font-size:17px;font-weight:670;line-height:1.4;margin:0}
+p,small {color:var(--muted);font-size:12px;margin:2px 0 0;font-weight:400}
+section {margin-bottom:14px}
+label {font-weight:570;font-size:13px}
+.row {justify-content:space-between;min-height:20px}
+input,button {font:inherit;color:inherit;accent-color:#3659ce}
+input:not([type=checkbox]) {
+  display:block;width:100%;border:1px solid var(--rule);background:var(--paper);border-radius:9px;
+  margin-top:6px;padding:9px 11px;font-size:14px;line-height:19px;outline:none
+}
+input::placeholder {color:var(--muted)}
+input:not([type=checkbox]):focus {border-color:#5777e5;box-shadow:0 0 0 3px #4b6de51a}
+.remember {cursor:pointer;width:fit-content;gap:8px;font-weight:480}
+#remember {width:15px;height:15px;margin:0}
+#retention {margin-left:23px}
+button {border:none;cursor:pointer;font-weight:560}
+button:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+#save {display:block;width:100%;border-radius:10px;padding:10px 0;color:white;background:#3659ce}
+#save:hover {background:#294abf}
+#save:disabled {opacity:.6;cursor:wait}
+#clear {padding:0;font-size:12px;color:var(--blue);background:none}
+#clear:hover {text-decoration:underline}
+#status {text-align:center;margin-top:10px;min-height:18px;overflow-wrap:anywhere}
+#status[data-state=error] {color:light-dark(#b63524,#ffafa0)}
+#status[data-state=saved] {color:light-dark(#127354,#90e1c5)}
+@media (min-width:520px) {
+  :root {background:light-dark(#f4f6fb,#141923)}
+  main {margin:36px auto;width:420px;padding:26px;border:1px solid var(--rule);border-radius:18px;box-shadow:0 8px 32px #1527500a}
+}

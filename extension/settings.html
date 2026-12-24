@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>随手译 · 翻译设置</title>
+  <link rel="stylesheet" href="settings.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/128.png" width="38" height="38" alt="">
+      <div>
+        <h1>随手译</h1>
+        <p>在网页上选中文字或指向图片，右键翻译。</p>
+      </div>
+    </header>
+    <form autocomplete="off">
+      <section>
+        <label for="language">目标语言</label>
+        <input id="language" list="languages" placeholder="输入或选择语言" maxlength="80" required>
+        <datalist id="languages">
+          <option>简体中文</option><option>繁體中文</option><option>English</option>
+          <option>日本語</option><option>한국어</option><option>Français</option>
+          <option>Español</option><option>Deutsch</option><option>Português</option>
+        </datalist>
+      </section>
+      <section>
+        <label for="endpoint">接口地址 <small>OpenAI Responses 格式</small></label>
+        <input id="endpoint" type="url" spellcheck="false" required placeholder="https://api.openai.com/v1/responses">
+      </section>
+      <section>
+        <label for="model">模型</label>
+        <input id="model" spellcheck="false" required maxlength="150" placeholder="支持图片输入的模型">
+      </section>
+      <section>
+        <div class="row">
+          <label for="key">API 密钥</label>
+          <button id="clear" type="button" hidden>清除密钥</button>
+        </div>
+        <input id="key" type="password" autocomplete="new-password" spellcheck="false" placeholder="填写自己的 API Key">
+      </section>
+      <section>
+        <label class="remember"><input id="remember" type="checkbox">在这台设备上记住密钥</label>
+        <p id="retention"></p>
+      </section>
+      <button id="save" type="submit" disabled>保存设置</button>
+      <p role="status" id="status"></p>
+    </form>
+  </main>
+</body>
+</html>
