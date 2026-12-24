@@ -10,9 +10,16 @@ test('headings, aligned lists and paragraphs preserve reading order and line bre
     {type:'heading', level:1, text:'说明'},
     {type:'paragraph', text:'第一行\n第二行'},
     {type:'list', ordered:false, items:['米','水']},
-    {type:'list', ordered:true, items:['洗米','加水']},
+    {type:'list', ordered:true, items:['1. 洗米','2. 加水']},
     {type:'heading', level:2, text:'备注'}
   ]);
+});
+
+test('years and authored numbering survive rendering and copying', () => {
+  const { copyBlocks } = globalThis.webTranslationFormat;
+  const years = '2024. OpenAI\n2025. Anthropic';
+  assert.deepEqual(parseBlocks(years)[0].items, years.split('\n'));
+  assert.equal(copyBlocks(parseBlocks(years + '\n\n| 年 | 名 |\n|---|---|\n|2025|A|')), years+'\n\n年\t名\n2025\tA');
 });
 
 test('Markdown tables preserve rows and cells, including escaped pipes', () => {

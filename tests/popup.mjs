@@ -49,4 +49,35 @@ test('a transient isolated popup keeps the selection, blocks markup and ignores 
   assert.equal(await page.evaluate(() => root.host.isConnected), false);
   assert.deepEqual(await page.evaluate(() => dismissed), {type:'dismiss',id:'two'});
   assert.equal(await page.locator('p').innerText(), 'Original text');
+  await page.evaluate(() => {
+    const nested = document.createElement('section');
+    document.body.append(nested);
+    const field = document.createElement('input');
+    nested.attachShadow({mode:'open'}).append(field);
+    field.value = 'private';
+    field.focus();
+    field.select();
+  });
+  assert.equal((await send({type:'open', id:'editable', kind:'text', language:'简体中文'})).ok, false);
+  await page.evaluate(() => {
+    const p = document.querySelector('p');
+    p.contentEditable = 'true';
+    getSelection().selectAllChildren(p);
+    p.blur();
+  });
+  assert.equal((await send({type:'open', id:'blurred', kind:'text', language:'简体中文'})).ok, false);
+  const srcUrl = await page.evaluate(async () => {
+    const img = new Image();
+    img.src = document.createElement('canvas').toDataURL();
+    document.body.append(img);
+    await img.decode();
+    HTMLCanvasElement.prototype.toDataURL = () => {throw new DOMException('tainted', 'SecurityError');};
+    return img.src;
+  });
+  assert.ok((await send({type:'open', id:'image', kind:'image', srcUrl, language:'简体中文'})).region);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.deepEqual(await page.evaluate(() => dismissed), {type:'dismiss',id:'image'});
 });

@@ -1,7 +1,7 @@
 (() => {
   if (globalThis.webTranslationReady) return;
   globalThis.webTranslationReady = true;
-  const { parseBlocks, placePanel } = globalThis.webTranslationFormat;
+  const { parseBlocks, placePanel, copyBlocks } = globalThis.webTranslationFormat;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     :host {
@@ -36,7 +36,8 @@
     p {white-space:pre-wrap}
     h2,h3 {font-size:18px;line-height:1.45}
     h3 {font-size:16px}
-    ul,ol {padding-inline-start:22px}
+    ul {padding-inline-start:22px}
+    ol {list-style:none;padding:0}
     li+li {margin-top:4px}
     table {border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
     th,td {text-align:start;border:1px solid var(--rule);padding:6px 9px;min-width:56px}
@@ -80,6 +81,16 @@
   function selectionRect() {
     const selection = getSelection();
     return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+  }
+
+  function isEditableSelection() {
+    let focus = document.activeElement;
+    while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
+    const selection = getSelection();
+    return [focus, selection?.anchorNode, selection?.focusNode].some(value => {
+      const element = value?.nodeType === Node.ELEMENT_NODE ? value : value?.parentElement;
+      return element?.matches('input, textarea') || element?.isContentEditable;
+    });
   }
 
   function findImage(srcUrl) {
@@ -194,13 +205,16 @@
   function result(job, text) {
     reset(job);
     job.main.dir = 'auto';
+    let plainText = text;
     if (job.kind === 'image') {
-      for (const block of parseBlocks(text)) job.main.append(render(block));
+      const blocks = parseBlocks(text);
+      for (const block of blocks) job.main.append(render(block));
+      plainText = copyBlocks(blocks);
     } else job.main.append(node('p', text));
     const copy = node('button', '复制译文');
     copy.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(job.main.innerText);
+        await navigator.clipboard.writeText(plainText);
         copy.textContent = '已复制';
       } catch {
         copy.textContent = '请选中译文手动复制';
@@ -221,7 +235,7 @@
       return {ok:false};
     }
     if (job.kind === 'text') {
-      if (document.activeElement?.matches('input, textarea') || document.activeElement?.isContentEditable) {
+      if (isEditableSelection()) {
         failure(job, '为保护隐私，已跳过可编辑区域。');
         return {ok:false};
       }
@@ -238,6 +252,13 @@
       return {ok:true, dataUrl};
     }
     // Keep the popup off screen until the worker has cropped the visible image.
+    if (document.hidden || (visualViewport && visualViewport.scale !== 1)) {
+      failure(job, '请在当前标签页恢复正常缩放后重试。');
+      return {ok:false};
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && job.region) close(job);
+    }, {signal:job.events.signal});
     job.image = img;
     job.src = msg.srcUrl;
     job.region = {rect:bounds(img), viewport:viewport()};
@@ -265,6 +286,7 @@
     send.onclick = event => {
       if (!event.isTrusted || document.hidden || !job.answer) return;
       job.answer = null;
+      job.region = null;
       loading(job);
       reply({ok:true});
     };

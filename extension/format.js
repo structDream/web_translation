@@ -34,8 +34,9 @@
         blocks.push({ type:'heading', level:heading[1].length, text:heading[2] });
       } else if (item) {
         const ordered = /^\s*\d/.test(line);
-        if (previous?.type === 'list' && previous.ordered === ordered) previous.items.push(item[1]);
-        else blocks.push({ type:'list', ordered, items:[item[1]] });
+        const value = ordered ? line.trimStart() : item[1];
+        if (previous?.type === 'list' && previous.ordered === ordered) previous.items.push(value);
+        else blocks.push({ type:'list', ordered, items:[value] });
       } else if (previous?.type === 'paragraph') {
         previous.text += '\n' + line;
       } else {
@@ -58,5 +59,13 @@
       top: Math.max(12, Math.min(top, bottom)) };
   }
 
-  globalThis.webTranslationFormat = { parseBlocks, placePanel };
+  function copyBlocks(blocks) {
+    return blocks.map(block => {
+      if (block.type === 'list') return block.items.map(item => block.ordered ? item : '• ' + item).join('\n');
+      if (block.type === 'table') return block.rows.map(row => row.join('\t')).join('\n');
+      return block.text;
+    }).join('\n\n');
+  }
+
+  globalThis.webTranslationFormat = { parseBlocks, placePanel, copyBlocks };
 })();
