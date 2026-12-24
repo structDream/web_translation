@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import '../extension/format.js';
+
+const { parseBlocks } = globalThis.webTranslationFormat;
+
+test('headings, aligned lists and paragraphs preserve reading order and line breaks', () => {
+  const blocks = parseBlocks('# 说明\r\n\r\n第一行\n第二行\n- 米\n- 水\n1. 洗米\n2. 加水\n## 备注');
+  assert.deepEqual(blocks, [
+    {type:'heading', level:1, text:'说明'},
+    {type:'paragraph', text:'第一行\n第二行'},
+    {type:'list', ordered:false, items:['米','水']},
+    {type:'list', ordered:true, items:['洗米','加水']},
+    {type:'heading', level:2, text:'备注'}
+  ]);
+});
+
+test('Markdown tables preserve rows and cells, including escaped pipes', () => {
+  const text = '| 产品 | 价格 |\n| :--- | ---: |\n| 茶\\|果汁 | ￥20 |\n| 水 |  |\n下一段';
+  assert.deepEqual(parseBlocks(text), [
+    {type:'table', rows:[['产品','价格'],['茶|果汁','￥20'],['水','']]},
+    {type:'paragraph',text:'下一段'}
+  ]);
+  assert.equal(parseBlocks('A | B\n--- | ---\n3 | 4')[0].type,'table');
+});
+
+test('no markup or network interpretation and malformed tables lose no content', () => {
+  const hostile = '<script>alert(1)</script>\n![alt](https://example.test/tracker)\n<img src=x onerror=alert(2)>';
+  assert.deepEqual(parseBlocks(hostile), [{ type:'paragraph', text:hostile }]);
+  const broken = '|A|B|\n|---|---|\n|1|2|3|';
+  assert.deepEqual(parseBlocks(broken), [{type:'paragraph',text:broken}]);
+});
+
+test('small viewports, multiline selections and anchors near the bottom stay on screen', () => {
+  const { placePanel } = globalThis.webTranslationFormat;
+  const point = placePanel({left:750, top:550, bottom:580}, {width:360,height:240}, {width:800,height:600});
+  assert.ok(point.left + 360 <= 790 && point.left >= 10);
+  assert.ok(point.top + 240 <= 540);
+  const tiny = placePanel(null, {width:295,height:255}, {width:320, height:280});
+  assert.ok(tiny.left >= 10 && tiny.top >= 10 && tiny.top + 255 <= 270);
+});
