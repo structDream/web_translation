@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalize, loadConfig, saveConfig, clearKey, originPermission } from '../extension/config.js';
+import { translate } from '../extension/api.js';
+
+function fakeStorage() {
+  function area() {
+    const data = {};
+    return {
+      data,
+      async setAccessLevel({ accessLevel }) { this.level = accessLevel; },
+      async get() { return { ...data }; },
+      async set(values) { Object.assign(data, values); },
+      async remove(key) { delete data[key]; }
+    };
+  }
+  return { session: area(), local: area() };
+}
+
+const local = { endpoint: 'http://127.0.0.1:8888/v1/responses' };
+test('defaults match the requested service and an editable target language', async () => {
+  const config = await loadConfig(fakeStorage());
+  assert.equal(config.language, '简体中文');
+  assert.equal(config.model, 'gpt-6.3-astra');
+  assert.equal(config.endpoint, 'https://api.openai.com/v1/responses');
+  assert.equal(normalize({ language: '  巴西葡萄牙语 ' }).language, '巴西葡萄牙语');
+  assert.equal(originPermission(local.endpoint), 'http://127.0.0.1/*');
+  for (const endpoint of ['data:,x', 'https://name:pass@host', 'http://remote.test/api',
+    'https://example.test/api?key=xyz', 'https://example.test/api#token', 'http://localhost.example.test']) {
+    assert.throws(() => normalize({ endpoint }), /接口/);
+  }
+  assert.throws(() => normalize({ language: ' ' }), /语言/);
+});
+
+test('session key is private, never stored locally without opt-in and bound to the full endpoint', async () => {
+  const db = fakeStorage();
+  await saveConfig(db, {}, 'session-key', false);
+  assert.equal(db.local.level, 'TRUSTED_CONTEXTS');
+  assert.ok(!JSON.stringify(db.local.data).includes('session-key'));
+  assert.equal((await loadConfig(db)).apiKey, 'session-key');
+  await saveConfig(db, { model: 'test' }, '', true);
+  assert.equal((await loadConfig(db)).remember, true);
+  assert.ok(!JSON.stringify(db.session.data).includes('session-key'));
+  assert.equal((await loadConfig(db)).apiKey, 'session-key');
+  await saveConfig(db, {endpoint:'https://api.openai.com/other'}, '', true);
+  assert.equal((await loadConfig(db)).apiKey, '');
+  await saveConfig(db, local, 'private', true);
+  await saveConfig(db, local, '', false);
+  assert.ok(!JSON.stringify(db.local.data).includes('private'));
+  await clearKey(db);
+  assert.equal((await loadConfig(db)).apiKey, '');
+  assert.equal((await loadConfig(db)).endpoint, local.endpoint);
+});
+
+const config = { ...normalize(), apiKey: 'private' };
+const text = { kind: 'text', text: 'Hello world' };
+const image = { kind: 'image', dataUrl: 'data:image/png;base64,AAAA' };
+const success = { status: 'completed', output: [
+  { type: 'reasoning', content: [{ type: 'output_text', text: 'hidden' }] },
+  ...['一','二'].map(value => ({ type:'message', content:[{ type:'output_text', text: value }] }))
+] };
+
+test('Responses text request sends only the selection and uses all message outputs', async t => {
+  const call = t.mock.method(globalThis, 'fetch', async () => Response.json(success));
+  assert.equal(await translate(config, text), '一\n二');
+  const [url, options] = call.mock.calls[0].arguments;
+  assert.equal(url, config.endpoint);
+  assert.equal(options.headers.Authorization, 'Bearer private');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.credentials, 'omit');
+  const body = JSON.parse(options.body);
+  assert.equal(body.model, config.model);
+  assert.equal(body.input, text.text);
+  assert.equal(body.store, false);
+  assert.match(body.instructions, /简体中文/);
+  assert.doesNotMatch(options.body, /private/);
+});
+
+test('images are embedded and the compatible endpoint receives the configured model and language', async t => {
+  const call = t.mock.method(globalThis, 'fetch', async () => Response.json({output_text:'Hola'}));
+  assert.equal(await translate({...config,...local,language:'Español',model:'vision'}, image), 'Hola');
+  const [url, options] = call.mock.calls[0].arguments;
+  assert.equal(url, local.endpoint);
+  const body = JSON.parse(options.body);
+  assert.equal(body.model, 'vision');
+  assert.match(body.instructions, /Español/);
+  assert.match(body.instructions, /表格/);
+  assert.equal(body.input[0].content.find(p => p.type === 'input_image').image_url, image.dataUrl);
+  await assert.rejects(translate(config, { ...image, dataUrl: 'https://example.org' }), /图片/);
+  assert.equal(call.mock.callCount(), 1);
+});
+
+test('complete streaming responses work and partial streams are rejected', async t => {
+  const stream = data => new Response('event: response.completed\r\ndata: ' + JSON.stringify(data) + '\r\n\r\n', {
+    headers:{'Content-Type':'text/event-stream; charset=utf-8'}
+  });
+  const call = t.mock.method(globalThis, 'fetch', async () => stream({type:'response.completed', response: success}));
+  assert.equal(await translate(config, text), '一\n二');
+  call.mock.mockImplementation(async () => stream({type:'response.output_text.delta', delta:'only part'}));
+  await assert.rejects(translate(config, text), /不完整/);
+});
+
+test('HTTP and model errors never expose server details or silently retry', async t => {
+  const call = t.mock.method(globalThis, 'fetch');
+  const cases = [
+    [401, {}, /密钥/], [429, {}, /额度|频繁/], [404, {}, /模型/],
+    [400, {}, /图片/], [500, {}, /服务/],
+    [200, { ...success, status:'incomplete' }, /不完整/],
+    [200, { output: [{type:'message',content:[{type:'refusal'}]}] }, /拒绝/],
+    [200, {}, /没有返回/]
+  ];
+  for (const [status, response, expected] of cases) {
+    call.mock.mockImplementation(async () => Response.json({debug:'private', ...response}, {status}));
+    await assert.rejects(translate(config, image), error => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /private/);
+      return true;
+    });
+  }
+  assert.equal(call.mock.callCount(), cases.length);
+});
