@@ -76,6 +76,26 @@ test('Responses text request sends only the selection and uses all message outpu
   assert.doesNotMatch(options.body, /private/);
 });
 
+test('send the full selection or image once with shared context and terminology instructions', async t => {
+  const call = t.mock.method(globalThis, 'fetch', async () => Response.json(success));
+  const passage = 'LangGraph runs on Python.\n\nIt supports OpenAI Responses API and gpt-6.3-astra.';
+  await translate(config, {kind:'text', text:passage});
+  await translate(config, image);
+  assert.equal(call.mock.callCount(), 2);
+  const [selection, picture] = call.mock.calls.map(c => JSON.parse(c.arguments[1].body));
+  assert.equal(selection.input, passage);
+  assert.equal(picture.input[0].content[1].image_url, image.dataUrl);
+  for (const {instructions} of [selection,picture]) {
+    assert.match(instructions, /先通读/);
+    assert.match(instructions, /上下文/);
+    assert.match(instructions, /指代/);
+    assert.match(instructions, /自然流畅/);
+    assert.match(instructions, /术语.*一致/);
+    assert.match(instructions, /专有名词.*保留原文/);
+    assert.match(instructions, /大小写/);
+  }
+});
+
 test('images are embedded and the compatible endpoint receives the configured model and language', async t => {
   const call = t.mock.method(globalThis, 'fetch', async () => Response.json({output_text:'Hola'}));
   assert.equal(await translate({...config,...local,language:'Español',model:'vision'}, image), 'Hola');
