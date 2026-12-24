@@ -34,12 +34,17 @@ function privateCredential(operation, value) {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction('secrets', operation === 'get' ? 'readonly' : 'readwrite');
-      const store = tx.objectStore('secrets');
-      const action = operation === 'put' ? store.put(value, 'key') : store[operation]('key');
-      tx.oncomplete = () => resolve(action.result);
-      tx.onabort = () => reject(tx.error);
-      db.close();
+      try {
+        const tx = db.transaction('secrets', operation === 'get' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('secrets');
+        const action = operation === 'put' ? store.put(value, 'key') : store[operation]('key');
+        tx.oncomplete = () => resolve(action.result);
+        tx.onabort = () => reject(tx.error ?? Error('本机密钥存储操作已取消。'));
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
     };
   });
 }
@@ -77,14 +82,14 @@ export async function saveConfig(storage, input, apiKey, remember = false, expec
     await privateCredential('put', credential);
     persistent = {inDatabase:true, revision:credential.revision};
   }
+  // Keep the marker until the database confirms deletion, so failures can be retried.
+  if (previous.inDatabase && !persistent?.inDatabase) await privateCredential('delete');
   await storage.session.remove('credential');
   await storage.local.set({settings, credential:persistent});
   if (!remember && credential) await storage.session.set({ credential });
-  if (previous.inDatabase && !persistent?.inDatabase) await privateCredential('delete');
 }
 
 export async function clearKey(storage) {
-  const {credential} = await storage.local.get('credential');
-  if (credential?.inDatabase) await privateCredential('delete');
+  if (globalThis.indexedDB) await privateCredential('delete');
   await Promise.all([storage.session.remove('credential'), storage.local.remove('credential')]);
 }

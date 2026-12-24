@@ -101,6 +101,34 @@ test('legacy Chrome can remember and erase a key without exposing it in local st
   assert.deepEqual(result,{remember:true,key:'legacy-test-only',after:'',upgraded:'legacy-test-only',exposed:false});
 });
 
+test('a failed IndexedDB deletion keeps the credential recoverable for a clear retry', async t => {
+  const {settings} = await launch(t,unpack(t));
+  const state = await settings.evaluate(async () => {
+    const {saveConfig, loadConfig, clearKey} = await import('./config.js');
+    const {local,session} = chrome.storage;
+    const legacy = {local:{get:k=>local.get(k),set:v=>local.set(v),remove:k=>local.remove(k)},session};
+    await saveConfig(legacy,{},'retry-test-only',true);
+    const marker = (await local.get('credential')).credential;
+    const original = IDBObjectStore.prototype.delete;
+    let failed = false;
+    IDBObjectStore.prototype.delete = function(key) {
+      const request = original.call(this,key);
+      this.transaction.abort();
+      return request;
+    };
+    try { await saveConfig(legacy,{},'',false); }
+    catch { failed = true; }
+    finally { IDBObjectStore.prototype.delete = original; }
+    const beforeClear = await loadConfig(legacy);
+    await local.remove('credential');
+    await clearKey(legacy);
+    await local.set({credential:marker});
+    const recovered = await loadConfig(legacy);
+    return {failed, remembered:beforeClear.remember, remaining:recovered.apiKey};
+  });
+  assert.deepEqual(state,{failed:true,remembered:true,remaining:''});
+});
+
 async function server(t, handler) {
   const http = createServer(handler);
   await new Promise(resolve => http.listen(0,'127.0.0.1',resolve));
